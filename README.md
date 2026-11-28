@@ -32,6 +32,8 @@ npm run dist:win
 
 Both files are created in `dist/`: the `SBCODE vLLM Client Setup` executable and a ZIP containing that installer. Upload the ZIP to a GitHub Release for users to download. To build a portable Windows executable instead, run `npm run dist:win:portable`.
 
+The Windows app and installer icons are generated from `docs/sbcodelogo.jpg` during each Windows build.
+
 The website can continue to be uploaded and served independently; building the desktop app does not change the web version.
 
 ## Video Tutorial
@@ -87,7 +89,7 @@ The website can continue to be uploaded and served independently; building the d
 
    ![Settings](./docs/settings.png)
 
-   > Note: These settings, including an optional system prompt for each saved configuration, are stored in your browser's local storage for the next time you open this webpage. The system prompt is sent to your configured endpoint with each chat. These settings will not be saved on the https://vllm-client.sbcode.net servers. See the privacy statement when you first open the SBCODE vLLM Client webpage.
+   > Note: These settings, including an optional system prompt for each saved configuration, are stored locally in the browser or desktop app for next time. The system prompt is sent to your configured endpoint with each chat. These settings are not saved on the https://vllm-client.sbcode.net servers. See the privacy statement when you first open the client.
 
 9. Now you can start chatting.
 
@@ -101,9 +103,9 @@ The website can continue to be uploaded and served independently; building the d
 
 ## Document Attachments
 
-Use the **+** button beside the chat input to select multiple PDF, DOCX, TXT, or CSV files (up to 5 files, 10 MB each). Text is extracted, split into overlapping passages, and indexed in your browser. Ask a question after each attachment shows **Ready for search**; the client embeds the question locally and sends only the five highest-ranked passages to your configured model.
+Use the **+** button beside the chat input to select multiple PDF, DOCX, TXT, or CSV files (up to 5 files, 10 MB each). Text is extracted, split into overlapping passages, and indexed locally. Ask a question after each attachment shows **Ready for search**; the client embeds the question locally and sends only the five highest-ranked passages to your configured model.
 
-The first attachment triggers a download of the `Xenova/all-MiniLM-L6-v2` embedding model. The model is cached by the browser; ONNX WebAssembly runtime files are served locally from `libs/`. Document text and embeddings stay in browser memory. Only retrieved passages are saved with their user messages in conversation history and sent to the configured endpoint. Source files and their full extracted text are not saved. After reloading, reattach files to retrieve new passages; saved passages remain available for retries and follow-up history.
+The first attachment triggers a download of the `Xenova/all-MiniLM-L6-v2` embedding model, which is cached locally. ONNX WebAssembly runtime files are served from `libs/`. Document text and embeddings stay in memory on your device. Only retrieved passages are saved with their user messages in conversation history and sent to the configured endpoint. Source files and their full extracted text are not saved. After reloading, reattach files to retrieve new passages; saved passages remain available for retries and follow-up history.
 
 ## Improving Runpod Serverless response times.
 

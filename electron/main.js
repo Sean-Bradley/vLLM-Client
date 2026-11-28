@@ -1,4 +1,4 @@
-const { app, BrowserWindow, protocol, shell } = require('electron')
+const { app, BrowserWindow, Menu, protocol, shell } = require('electron')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 
@@ -91,12 +91,81 @@ function openExternalUrl(value) {
     }
 }
 
+function createApplicationMenu() {
+    const isMac = process.platform === 'darwin'
+    const template = []
+
+    if (isMac) {
+        template.push({
+            label: app.getName(),
+            submenu: [
+                { role: 'about' },
+                { type: 'separator' },
+                { role: 'services', submenu: [] },
+                { type: 'separator' },
+                { role: 'hide' },
+                { role: 'hideOthers' },
+                { role: 'unhide' },
+                { type: 'separator' },
+                { role: 'quit' }
+            ]
+        })
+    }
+
+    template.push(
+        {
+            label: 'File',
+            submenu: [isMac ? { role: 'close' } : { role: 'quit' }]
+        },
+        {
+            label: 'Edit',
+            submenu: [
+                { role: 'cut' },
+                { role: 'copy' },
+                { role: 'paste' },
+                { role: 'selectAll' }
+            ]
+        },
+        {
+            label: 'View',
+            submenu: [
+                { role: 'reload' },
+                { role: 'forceReload' },
+                { role: 'toggleDevTools' },
+                { type: 'separator' },
+                {
+                    label: 'Toggle Full Screen',
+                    accelerator: isMac ? 'Control+Command+F' : 'F11',
+                    click: (_menuItem, focusedWindow) => {
+                        if (focusedWindow) {
+                            focusedWindow.setFullScreen(!focusedWindow.isFullScreen())
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            label: 'Window',
+            submenu: [
+                { role: 'minimize' },
+                { role: 'close' },
+                ...(isMac ? [{ role: 'front' }] : [])
+            ]
+        }
+    )
+
+    Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
 function createWindow() {
     const window = new BrowserWindow({
         width: 1280,
         height: 900,
         minWidth: 800,
         minHeight: 600,
+        icon: app.isPackaged
+            ? path.join(process.resourcesPath, 'icon.ico')
+            : path.join(APP_ROOT, 'build', 'icon.ico'),
         webPreferences: {
             contextIsolation: true,
             nodeIntegration: false,
@@ -126,11 +195,19 @@ function createWindow() {
         openExternalUrl(url)
     })
 
+    window.webContents.on('before-input-event', (event, input) => {
+        if (input.type === 'keyDown' && input.key === 'Escape' && window.isFullScreen()) {
+            window.setFullScreen(false)
+            event.preventDefault()
+        }
+    })
+
     window.loadURL(APP_URL)
 }
 
 app.whenReady().then(() => {
     protocol.handle(APP_SCHEME, handleAppRequest)
+    createApplicationMenu()
     createWindow()
 
     app.on('activate', () => {

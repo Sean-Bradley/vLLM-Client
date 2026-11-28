@@ -1,13 +1,14 @@
 {
   "name": "sbcode-vllm-client",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "SBCODE vLLM Client desktop application",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis && powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\zip-windows-installer.ps1",
-    "dist:win:portable": "electron-builder --win portable"
+    "icons:win": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\create-windows-icon.ps1",
+    "dist:win": "npm run icons:win && electron-builder --win nsis && powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\zip-windows-installer.ps1",
+    "dist:win:portable": "npm run icons:win && electron-builder --win portable"
   },
   "devDependencies": {
     "electron": "^45.5.0",
@@ -29,6 +30,7 @@
       "package.json"
     ],
     "win": {
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
@@ -41,7 +43,15 @@
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
-    }
+      "createStartMenuShortcut": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ]
   }
 }

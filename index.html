@@ -1351,7 +1351,7 @@
             <div class="attachment-panel">
                 <div class="attachment-list" id="attachmentList" aria-live="polite"></div>
                 <div class="attachment-note">Up to 5 PDF, DOCX, TXT or CSV files, 10 MB each. Documents indexed
-                    locally; only relevant passages sent with your chat. First use, browser caches embedding model.</div>
+                    locally; only relevant passages sent with your chat. The embedding model is cached locally.</div>
                 <div class="attachment-notice" id="attachmentNotice" role="status" hidden></div>
             </div>
             <div class="input-inner">
@@ -1374,7 +1374,7 @@
         <div class="modal">
             <h2>Delete conversation?</h2>
 
-            <p>This conversation will be removed from this browser. This cannot be undone.</p>
+            <p>This conversation will be removed from this app. This cannot be undone.</p>
 
             <div class="modal-actions">
                 <button class="modal-button" id="cancelDeleteBtn">Cancel</button>
@@ -1406,60 +1406,25 @@
             <h2>Privacy &amp; Data</h2>
 
             <div class="privacy-content">
-                <h3>Client-side web application</h3>
-                <p>SBCODE vLLM Client operates within your browser, communicating directly with the configured vLLM
-                    endpoint.</p>
+                <p id="privacyRuntimeInfo"></p>
 
-                <h3>Locally stored data</h3>
-                <p>Your browser stores endpoint address, API key, model information, saved configurations, prompts, and
-                    conversations using localStorage.</p>
+                <h3>Stored on this device</h3>
+                <p>Conversations, settings, and API keys are stored in this app's local storage. API keys are not
+                    encrypted by the app. SBCODE does not receive them.</p>
 
-                <h3>Document attachments</h3>
-                <p>PDF, DOCX, TXT, and CSV attachments are extracted and indexed in your browser. The embedding model is
-                    also downloaded on first use and cached locally in browsers cache storage; document text and
-                    embeddings are not sent to the model host. Only relevant passages are saved with each user message
-                    and sent to your configured endpoint. Source files and their full text are not saved in conversation
-                    history.</p>
+                <h3>Sent to your endpoint</h3>
+                <p>Your prompts and conversation context are sent directly to the endpoint you configure. Its operator
+                    may process or retain them. With attachments, only relevant passages are sent; source files and
+                    their full extracted text are not saved in conversation history.</p>
 
-                <h3>No chat data transfer to SBCODE servers</h3>
-                <p>During regular operation, we don't receive your API key, saved conversations, or vLLM responses.</p>
+                <h3>Deleting data</h3>
+                <p>Delete chats and saved configurations here, or clear this app's local data in your browser or
+                    operating system. This cannot remove data already sent to your endpoint.</p>
 
-                <h3>vLLM/<a href="https://get.runpod.io/q0btky2wuu29" target="_blank" class="runpod-link">Runpod</a>
-                </h3>
-                <p>Chat requests are handled by the configured service, which may process and retain data according to
-                    their policies. Be cautious about submitting sensitive information.</p>
-
-                <h3>Website and Cloudflare</h3>
-                <p>Your first request to this website is proxied through Cloudflare, potentially
-                    logging standard information like IP addresses for security purposes and performance optimization.
-                </p>
-                <p>Subsequent chat requests you make to your configured vLLM/<a
-                        href="https://get.runpod.io/q0btky2wuu29" target="_blank" class="runpod-link">Runpod</a>
-                    endpoint are
-                    not proxied by Cloudflare, ensuring that only your browser communicates directly with the endpoint.
-                </p>
-
-                <h3>Data clearance</h3>
-                <p>Clearing browser data removes settings and conversations but does not delete data sent to the
-                    configured vLLM/<a href="https://get.runpod.io/q0btky2wuu29" target="_blank"
-                        class="runpod-link">Runpod</a> endpoint.</p>
-
-                <h3>Browser extensions warning</h3>
-                <p>Using this service with broad permission browser extensions that can read local storage from visited
-                    websites could pose privacy risks and compromise API keys. Disable or delete your browser
-                    extensions.</p>
-
-                <h3>Acknowledgement</h3>
                 <label class="privacy-check">
                     <input type="checkbox" id="privacyCheckbox" />
-                    <span>I acknowledge that my settings and conversations are
-                        stored locally in my browser, any installed browser extensions are a security risk and may be
-                        able to read or modify my
-                        localStorage
-                        and I am cautious
-                        about using sensitive data with the vLLM/<a href="https://get.runpod.io/q0btky2wuu29"
-                            target="_blank" class="runpod-link">Runpod</a> endpoint I configure.
-                    </span>
+                    <span>I understand that this app stores data locally and sends prompts and relevant attachment
+                        passages to the endpoint I choose.</span>
                 </label>
             </div>
 
@@ -1560,6 +1525,7 @@ STORAGE KEYS
         const confirmDeleteBtn = document.getElementById('confirmDeleteBtn')
 
         const privacyModal = document.getElementById('privacyModal')
+        const privacyRuntimeInfo = document.getElementById('privacyRuntimeInfo')
         const deleteConfigModal = document.getElementById('deleteConfigModal')
         const deleteConfigMessage = document.getElementById('deleteConfigMessage')
         const cancelDeleteConfigBtn = document.getElementById('cancelDeleteConfigBtn')
@@ -2215,11 +2181,31 @@ STORAGE KEYS
             return localStorage.getItem(PRIVACY_ACK_KEY) === 'true'
         }
 
+        function getPrivacyRuntimeInfo() {
+            const { hostname, origin, protocol } = window.location
+            const host = hostname.toLowerCase()
+
+            if (protocol === 'app:' && host === 'bundle') {
+                return 'Electron desktop app: the client files run locally; the public website and Cloudflare do not serve this copy.'
+            }
+
+            if (host === 'vllm-client.sbcode.net' || host === 'www.vllm-client.sbcode.net') {
+                return 'Public website: Cloudflare may process connection details, such as your IP address, while serving the page. Chat requests go to your configured endpoint. Browser extensions with access to this site may access its local data.'
+            }
+
+            if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
+                return `Locally served browser copy (${host}): a local web server serves the page, not the public website. Browser extensions with access to this site may access its local data.`
+            }
+
+            return `Browser copy (${origin}): the page host may process connection details. Browser extensions with access to this site may access its local data.`
+        }
+
         function openPrivacyModal(requireAcknowledgement = false) {
             privacyCheckbox.checked = false
 
             privacyContinueBtn.disabled = true
 
+            privacyRuntimeInfo.textContent = getPrivacyRuntimeInfo()
             privacyModal.classList.add('visible')
 
             privacyModal.dataset.required = requireAcknowledgement ? 'true' : 'false'
