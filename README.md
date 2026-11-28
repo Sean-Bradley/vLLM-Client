@@ -1,28 +1,38 @@
 # SBCODE vLLM Client
 
-## How to Use
+## Recommended: Install the Windows Desktop App
 
-Via the website directly : [https://vllm-client.sbcode.net](https://vllm-client.sbcode.net)
+Download the Windows ZIP from [GitHub Releases](https://github.com/Sean-Bradley/vLLM-Client/releases). Extract the ZIP, then run the included `SBCODE vLLM Client Setup` installer and follow its prompts. The installer creates a Start menu entry and can create a desktop shortcut.
 
-or,
+The desktop app bundles the client, its libraries, and the local document-embedding model. You do not need to install Node.js, clone the repository, or run a web server. You will still need a configured, reachable OpenAI-compatible chat endpoint; see [Configure Settings](#configure-settings).
 
-Git clone and run locally,
+Windows or your browser may show a security warning for a downloaded app. Distributing the installer inside a ZIP does not guarantee that warnings will go away: Windows may still show a SmartScreen warning when you run the extracted installer. The current installer is unsigned. Only run it if you trust the source; code signing can help establish publisher identity and reduce warnings.
 
-1. Navigate to a folder on your computer where you'd like to download the SBCODE vLLM client.
+The app stores conversations, endpoint settings, and API keys locally on your computer. Its settings are separate from those saved by the hosted website. Requests go directly from the app to your configured endpoint; Electron does not bypass CORS restrictions, so the endpoint must allow requests from the desktop app's `app://bundle` origin.
 
-2. Open a command/terminal prompt and execute,
+## Other Ways to Use the Client
 
-   ```bash
-   git clone https://github.com/Sean-Bradley/vLLM-Client.git
-   ```
+- **Hosted website:** [vllm-client.sbcode.net](https://vllm-client.sbcode.net)
+- **Run from source:** clone the repository, serve the folder with a local static HTTP server, and open `index.html` through localhost. Browsers restrict ONNX WebAssembly loading from `file://` URLs.
 
-3. Then go in to the new folder.
+## For Developers: Build the Windows Installer
 
-   ```bash
-   cd vLLM-Client
-   ```
+The desktop app packages the same `index.html`, `libs`, and `models` files used by the website. To run it during development, install [Node.js](https://nodejs.org/), then run these commands from the project folder:
 
-d. Serve the folder using a local static HTTP server and open `index.html` through localhost. Browsers restrict ONNX WebAssembly loading from `file://` URLs; no build step is required.
+```bash
+npm install
+npm start
+```
+
+To build the Windows x64 installer and its ZIP archive, run on Windows:
+
+```bash
+npm run dist:win
+```
+
+Both files are created in `dist/`: the `SBCODE vLLM Client Setup` executable and a ZIP containing that installer. Upload the ZIP to a GitHub Release for users to download. To build a portable Windows executable instead, run `npm run dist:win:portable`.
+
+The website can continue to be uploaded and served independently; building the desktop app does not change the web version.
 
 ## Video Tutorial
 
