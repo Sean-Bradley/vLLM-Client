@@ -2373,11 +2373,11 @@ STORAGE KEYS
             }
 
             if (protocol === 'file:') {
-                return 'Local file copy: the client page is opened from your device. Browser extensions with access to local files may be able to read data you choose to save.'
+                return 'Local file copy: the client page is opened from your device. Browser extensions with access to local files may be able to read data you choose to save. Attaching documents to chats will not work.'
             }
 
             if (host === 'vllm-client.sbcode.net' || host === 'www.vllm-client.sbcode.net') {
-                return 'Public website: Cloudflare may process connection details, such as your IP address, while serving the page. Chat requests go to your configured endpoint. Browser extensions with access to this site may be able to read data you choose to save in this browser.'
+                return 'Public website: chat requests go to your configured endpoint. Browser extensions with access to this site may be able to read data you choose to save in this browser.'
             }
 
             if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
