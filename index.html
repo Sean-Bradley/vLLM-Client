@@ -505,6 +505,27 @@
             margin-bottom: 5px;
         }
 
+        .message-attachments {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 5px;
+            width: 75%;
+            margin-bottom: 7px;
+        }
+
+        .message-attachment {
+            max-width: 100%;
+            overflow: hidden;
+            padding: 3px 7px;
+            border: 1px solid #383838;
+            border-radius: 10px;
+            color: #aaa;
+            font-size: 11px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
         .message.user .message-content {
             max-width: 75%;
             padding: 10px 14px;
@@ -555,6 +576,7 @@
         }
 
         .retry-message-button,
+        .copy-message-button,
         .edit-message-button,
         .delete-message-button {
             display: inline-flex;
@@ -571,6 +593,7 @@
             cursor: pointer;
         }
 
+        .copy-message-button svg,
         .edit-message-button svg {
             width: 14px;
             height: 14px;
@@ -592,6 +615,7 @@
         }
 
         .retry-message-button:hover:not(:disabled),
+        .copy-message-button:hover:not(:disabled),
         .edit-message-button:hover:not(:disabled),
         .delete-message-button:hover:not(:disabled) {
             border-color: #555;
@@ -600,6 +624,7 @@
         }
 
         .retry-message-button:disabled,
+        .copy-message-button:disabled,
         .edit-message-button:disabled,
         .delete-message-button:disabled {
             opacity: 0.45;
@@ -1924,6 +1949,7 @@ STORAGE KEYS
         function formatMessageForEndpoint(message) {
             const apiMessage = { ...message }
             delete apiMessage.documentContext
+            delete apiMessage.documentNames
 
             if (message.role === 'user' && message.documentContext?.length) {
                 const passages = message.documentContext
@@ -2763,7 +2789,13 @@ STORAGE KEYS
             })
 
             conversation.messages.forEach((message, index) => {
-                const contentElement = appendMessageToDOM(message.role, message.content, null, message.model)
+                const contentElement = appendMessageToDOM(
+                    message.role,
+                    message.content,
+                    null,
+                    message.model,
+                    getMessageDocumentNames(message)
+                )
                 const messageElement = contentElement.parentElement
                 messageElement.dataset.messageIndex = index
                 if (message.role === 'user' && index === latestUserMessageIndex) {
@@ -2774,7 +2806,7 @@ STORAGE KEYS
             scrollChatToBottom()
         }
 
-        function appendMessageToDOM(role, content, retryMessageIndex = null, model = '') {
+        function appendMessageToDOM(role, content, retryMessageIndex = null, model = '', documentNames = []) {
             const message = document.createElement('div')
 
             message.className = 'message ' + (role === 'user' ? 'user' : 'assistant')
@@ -2803,6 +2835,10 @@ STORAGE KEYS
 
             message.appendChild(roleElement)
 
+            if (role === 'user') {
+                setUserMessageAttachments(message, documentNames)
+            }
+
             message.appendChild(contentElement)
 
             if (role === 'user' && retryMessageIndex !== null) {
@@ -2813,6 +2849,42 @@ STORAGE KEYS
             chatInner.appendChild(message)
 
             return contentElement
+        }
+
+        function getMessageDocumentNames(message) {
+            if (Array.isArray(message.documentNames)) {
+                return message.documentNames
+            }
+            return [...new Set((message.documentContext || []).map((passage) => passage.filename))]
+        }
+
+        function setUserMessageAttachments(messageElement, documentNames) {
+            if (!documentNames.length) return
+
+            const attachmentList = document.createElement('div')
+            attachmentList.className = 'message-attachments'
+            attachmentList.setAttribute('aria-label', 'Attached documents')
+
+            documentNames.forEach((filename) => {
+                const attachmentName = document.createElement('span')
+                attachmentName.className = 'message-attachment'
+                attachmentName.textContent = filename
+                attachmentName.title = filename
+                attachmentList.appendChild(attachmentName)
+            })
+
+            const contentElement = messageElement.querySelector('.message-content')
+            messageElement.insertBefore(attachmentList, contentElement)
+        }
+
+        function updateUserMessageAttachments(messageIndex, documentNames) {
+            const messageElement = [...chatInner.querySelectorAll('.message.user')].find(
+                (element) => Number(element.dataset.messageIndex) === messageIndex
+            )
+            if (!messageElement) return
+
+            messageElement.querySelector('.message-attachments')?.remove()
+            setUserMessageAttachments(messageElement, documentNames)
         }
 
         function setAssistantMessageModel(contentElement, model) {
@@ -2842,6 +2914,34 @@ STORAGE KEYS
             retryButton.addEventListener('click', () => sendMessage(Number(messageElement.dataset.messageIndex)))
             actions.appendChild(retryButton)
 
+            const copyButton = document.createElement('button')
+            copyButton.className = 'copy-message-button'
+            copyButton.type = 'button'
+            copyButton.title = 'Copy message text'
+            copyButton.setAttribute('aria-label', 'Copy message text to clipboard')
+            copyButton.disabled = isSending
+            copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V4h12v12h-4M4 8h12v12H4z"/></svg>'
+            copyButton.addEventListener('click', async () => {
+                const contentElement = messageElement.querySelector('.message-content')
+                if (!contentElement) return
+
+                try {
+                    await copyTextToClipboard(contentElement.textContent || '')
+                    copyButton.title = 'Copied to clipboard'
+                    copyButton.setAttribute('aria-label', 'Copied message text to clipboard')
+                    window.setTimeout(() => {
+                        if (!copyButton.isConnected) return
+                        copyButton.title = 'Copy message text'
+                        copyButton.setAttribute('aria-label', 'Copy message text to clipboard')
+                    }, 1500)
+                } catch (error) {
+                    console.error('Could not copy user message to clipboard:', error)
+                    copyButton.title = 'Could not copy message'
+                    copyButton.setAttribute('aria-label', 'Could not copy message text to clipboard')
+                }
+            })
+            actions.appendChild(copyButton)
+
             const editButton = document.createElement('button')
             editButton.className = 'edit-message-button'
             editButton.type = 'button'
@@ -2863,6 +2963,30 @@ STORAGE KEYS
             actions.appendChild(deleteButton)
 
             messageElement.appendChild(actions)
+        }
+
+        async function copyTextToClipboard(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text)
+                return
+            }
+
+            const temporaryInput = document.createElement('textarea')
+            temporaryInput.value = text
+            temporaryInput.setAttribute('readonly', '')
+            temporaryInput.style.position = 'fixed'
+            temporaryInput.style.opacity = '0'
+            document.body.appendChild(temporaryInput)
+            let copied
+            try {
+                temporaryInput.select()
+                copied = document.execCommand('copy')
+            } finally {
+                temporaryInput.remove()
+            }
+            if (!copied) {
+                throw new Error('Clipboard access is unavailable.')
+            }
         }
 
         function editUserMessage(messageElement, messageIndex) {
@@ -3305,6 +3429,7 @@ STORAGE KEYS
                 if (isEdited) {
                     fallbackDocumentContext = userMessage.documentContext || []
                     delete userMessage.documentContext
+                    delete userMessage.documentNames
                     shouldRetrieveDocumentContext = true
                 } else if (!Array.isArray(userMessage.documentContext)) {
                     shouldRetrieveDocumentContext = true
@@ -3369,6 +3494,17 @@ STORAGE KEYS
                     if (chatController.signal.aborted) {
                         throw new DOMException('The operation was aborted.', 'AbortError')
                     }
+                    const readyDocumentNames = attachments
+                        .filter((attachment) => attachment.status === 'ready'
+                            && attachment.statusText.startsWith('Ready for search'))
+                        .map((attachment) => attachment.file.name)
+                    userMessage.documentNames = readyDocumentNames.length
+                        ? [...new Set(readyDocumentNames)]
+                        : [...new Set(fallbackDocumentContext.map((passage) => passage.filename))]
+                    updateUserMessageAttachments(
+                        conversation.messages.indexOf(userMessage),
+                        userMessage.documentNames
+                    )
                     userMessage.documentContext = await retrieveRelevantPassages(prompt, fallbackDocumentContext)
                     saveConversations()
                 }
@@ -3588,7 +3724,7 @@ STORAGE KEYS
                 attachmentBtn.disabled = false
                 attachmentInput.disabled = false
                 renderAttachments()
-                chatInner.querySelectorAll('.retry-message-button, .edit-message-button, .delete-message-button').forEach((button) => {
+                chatInner.querySelectorAll('.retry-message-button, .copy-message-button, .edit-message-button, .delete-message-button').forEach((button) => {
                     button.disabled = false
                 })
                 promptInput.focus()
