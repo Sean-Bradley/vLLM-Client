@@ -1120,6 +1120,15 @@
             background: #3a2525;
         }
 
+        .about-modal {
+            max-width: 520px;
+        }
+
+        .about-modal a {
+            color: #a98ae8;
+            overflow-wrap: anywhere;
+        }
+
         /* =========================
  PRIVACY MODAL
  ========================= */
@@ -1322,6 +1331,7 @@
             <div class="topbar-actions">
                 <button class="settings-toggle" id="settingsToggle">Settings</button>
                 <button class="settings-toggle" id="privacyBtn">Privacy &amp; Data</button>
+                <button class="settings-toggle" id="aboutBtn">About</button>
             </div>
         </div>
 
@@ -1441,6 +1451,25 @@
         </div>
     </div>
 
+    <!-- =========================
+     ABOUT MODAL
+     ========================= -->
+
+    <div class="modal-overlay" id="aboutModal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+        <div class="modal about-modal">
+            <h2 id="aboutTitle">SBCODE Chat Client</h2>
+            <p><strong>Connect to OpenAI-compatible AI endpoints</strong></p>
+            <p>A lightweight, browser-based AI chat client for local and remote LLMs.</p>
+            <p>Runpod : <a href="https://get.runpod.io/q0btky2wuu29" target="_blank"
+                    rel="noopener noreferrer">https://get.runpod.io/q0btky2wuu29</a></p>
+            <p>GitHub : <a href="https://github.com/Sean-Bradley/vLLM-Client" target="_blank"
+                    rel="noopener noreferrer">https://github.com/Sean-Bradley/vLLM-Client</a></p>
+            <div class="modal-actions">
+                <button class="modal-button" id="closeAboutBtn" type="button">Close</button>
+            </div>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="privacyModal">
         <div class="modal privacy-modal">
             <h2>Privacy &amp; Data</h2>
@@ -1480,7 +1509,8 @@
                     <span id="ragModelCacheStatus" role="status" aria-live="polite"></span>
                 </div>
 
-                <p>Turning off saving of config settings or conversation-history, deletes that category's saved copy from
+                <p>Turning off saving of config settings or conversation-history, deletes that category's saved copy
+                    from
                     this browser or app. Data already loaded remains available for the rest of this session, until you
                     close or reload the app, but won't be available on your next visit. Use [X] beside a chat or saved
                     configuration to remove it from the current session too. Turning saving back on during this
@@ -1619,6 +1649,7 @@ STORAGE KEYS
         const confirmDeleteBtn = document.getElementById('confirmDeleteBtn')
 
         const privacyModal = document.getElementById('privacyModal')
+        const aboutModal = document.getElementById('aboutModal')
         const privacyRuntimeInfo = document.getElementById('privacyRuntimeInfo')
         const saveSettingsCheckbox = document.getElementById('saveSettingsCheckbox')
         const saveConversationsCheckbox = document.getElementById('saveConversationsCheckbox')
@@ -2376,7 +2407,7 @@ STORAGE KEYS
                 return 'Local file copy: the client page is opened from your device. Browser extensions with access to local files may be able to read data you choose to save. Attaching documents to chats will not work.'
             }
 
-            if (host === 'vllm-client.sbcode.net' || host === 'chat.sbcode.net') {
+            if (host === 'chat.sbcode.net' || host === 'vllm-client.sbcode.net') {
                 return 'Public website: chat requests go to your configured endpoint. Browser extensions with access to this site may be able to read data you choose to save in this browser.'
             }
 
@@ -2506,6 +2537,23 @@ STORAGE KEYS
 
         privacyBtn.addEventListener('click', () => {
             openPrivacyModal(false)
+        })
+
+        function closeAboutModal() {
+            aboutModal.classList.remove('visible')
+            aboutBtn.focus()
+        }
+
+        aboutBtn.addEventListener('click', () => {
+            aboutModal.classList.add('visible')
+            closeAboutBtn.focus()
+        })
+
+        closeAboutBtn.addEventListener('click', closeAboutModal)
+        aboutModal.addEventListener('click', (event) => {
+            if (event.target === aboutModal) {
+                closeAboutModal()
+            }
         })
 
         /* =========================
@@ -3582,6 +3630,11 @@ STORAGE KEYS
 
         document.addEventListener('keydown', (event) => {
             if (event.key !== 'Escape') {
+                return
+            }
+
+            if (aboutModal.classList.contains('visible')) {
+                closeAboutModal()
                 return
             }
 
