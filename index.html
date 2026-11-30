@@ -146,14 +146,25 @@
 
         .topbar-left {
             display: flex;
+            flex: 1;
             align-items: center;
             min-width: 0;
         }
 
         .topbar-title {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
             font-size: 14px;
             font-weight: 600;
             color: #ddd;
+        }
+
+        .topbar-actions {
+            display: flex;
+            flex-shrink: 0;
+            align-items: center;
+            gap: 8px;
         }
 
         .mobile-menu-btn {
@@ -420,11 +431,12 @@
             color: #888;
         }
 
-        .privacy-settings-row {
-            display: flex;
-            margin-top: 14px;
-            padding-top: 14px;
-            border-top: 1px solid #2b2b2b;
+        .settings-status.success {
+            color: #75d68a;
+        }
+
+        .settings-status.error {
+            color: #ff6b6b;
         }
 
         /* =========================
@@ -1151,7 +1163,7 @@
             display: flex;
             align-items: flex-start;
             gap: 9px;
-            margin: 18px 0;
+            margin: 12px 0;
             color: #ccc;
             font-size: 12px;
             line-height: 1.5;
@@ -1161,9 +1173,21 @@
             margin-top: 2px;
         }
 
-        #privacyContinueBtn:disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
+        .privacy-storage-status {
+            color: #ff6b6b;
+        }
+
+        .privacy-cache-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        #ragModelCacheStatus {
+            color: #aaa;
+            font-size: 12px;
         }
 
         /* =========================
@@ -1214,6 +1238,19 @@
 
             .topbar {
                 padding: 0 12px;
+            }
+
+            .topbar-actions {
+                gap: 6px;
+            }
+
+            .topbar-actions .settings-toggle {
+                padding: 6px 8px;
+                font-size: 12px;
+            }
+
+            .topbar-title {
+                font-size: 13px;
             }
 
             .chat-area {
@@ -1282,7 +1319,10 @@
                 <div class="topbar-title">SBCODE vLLM Client</div>
             </div>
 
-            <button class="settings-toggle" id="settingsToggle">Settings</button>
+            <div class="topbar-actions">
+                <button class="settings-toggle" id="settingsToggle">Settings</button>
+                <button class="settings-toggle" id="privacyBtn">Privacy &amp; Data</button>
+            </div>
         </div>
 
         <!-- SETTINGS -->
@@ -1300,7 +1340,9 @@
                 </div>
 
                 <div class="setting-group">
-                    <label for="endpointInput">OpenAI-compatible API base URL. (With <a href="https://get.runpod.io/q0btky2wuu29" target="_blank" class="runpod-link">RunPod</a>; replace '/run' or '/runsync' with
+                    <label for="endpointInput">OpenAI-compatible API base URL. (With <a
+                            href="https://get.runpod.io/q0btky2wuu29" target="_blank" class="runpod-link">RunPod</a>;
+                        replace '/run' or '/runsync' with
                         '/openai/v1'; other providers: use a URL ending in '/v1')</label>
 
                     <div class="endpoint-input-row">
@@ -1333,9 +1375,6 @@
                     </div>
                 </div>
 
-                <div class="privacy-settings-row">
-                    <button class="setting-button" id="privacyBtn">Privacy &amp; Data</button>
-                </div>
             </div>
         </section>
 
@@ -1351,7 +1390,8 @@
             <div class="attachment-panel">
                 <div class="attachment-list" id="attachmentList" aria-live="polite"></div>
                 <div class="attachment-note">Up to 5 PDF, DOCX, TXT or CSV files, 10 MB each. Documents indexed
-                    locally; only relevant passages sent with your chat. The embedding model is cached locally.</div>
+                    locally; only relevant passages sent with your chat. The RAG model is cached for future visits
+                    only if enabled in Privacy &amp; Data.</div>
                 <div class="attachment-notice" id="attachmentNotice" role="status" hidden></div>
             </div>
             <div class="input-inner">
@@ -1408,28 +1448,66 @@
             <div class="privacy-content">
                 <p id="privacyRuntimeInfo"></p>
 
-                <h3>Stored on this device</h3>
-                <p>Conversations, settings, and API keys are stored in this app's local storage. API keys are not
-                    encrypted by the app. SBCODE does not receive them.</p>
+                <h3>Choose what to save on this device</h3>
+                <p>By default, settings, conversations, and RAG model files are not saved for your next visit. You can
+                    use the app without selecting any option. Your choices are saved locally so they apply next time.
+                </p>
+
+                <label class="privacy-check">
+                    <input type="checkbox" id="saveSettingsCheckbox" />
+                    <span><strong>Save endpoint configuration settings.</strong> This includes endpoint URLs, saved
+                        configurations, system prompts, and bearer API keys. When enabled, these are stored in this
+                        app's browser storage; API keys are not encrypted by this app.</span>
+                </label>
+
+                <label class="privacy-check">
+                    <input type="checkbox" id="saveConversationsCheckbox" />
+                    <span><strong>Save conversation history.</strong> This includes prompts, model responses, and any
+                        retrieved attachment passages saved with your messages.</span>
+                </label>
+
+                <label class="privacy-check">
+                    <input type="checkbox" id="cacheRagModelCheckbox" />
+                    <span><strong>Keep RAG model files cached for future visits.</strong> The public embedding model
+                        and ONNX runtime files are stored in this app's Cache Storage to avoid fetching them again.
+                        Attaching documents to chats will still work without needing to cache the models, but will be
+                        slower to start.</span>
+                </label>
+
+                <div class="privacy-cache-actions">
+                    <button class="modal-button secondary" id="clearRagModelCacheBtn" type="button">Clear cached RAG
+                        files</button>
+                    <span id="ragModelCacheStatus" role="status" aria-live="polite"></span>
+                </div>
+
+                <p>Turning off saving of config settings or conversation-history, deletes that category's saved copy from
+                    this browser or app. Data already loaded remains available for the rest of this session, until you
+                    close or reload the app, but won't be available on your next visit. Use [X] beside a chat or saved
+                    configuration to remove it from the current session too. Turning saving back on during this
+                    session saves the current data again. Clearing the RAG model cache removes its saved files, but a
+                    model already loaded remains usable until you close or reload the app.</p>
 
                 <h3>Sent to your endpoint</h3>
                 <p>Your prompts and conversation context are sent directly to the endpoint you configure. Its operator
-                    may process or retain them. With attachments, only relevant passages are sent; source files and
-                    their full extracted text are not saved in conversation history.</p>
+                    may process or retain them. With attachments, only the relevant passages that were retrieved are
+                    sent to the endpoint.</p>
 
-                <h3>Deleting data</h3>
-                <p>Delete chats and saved configurations here, or clear this app's local data in your browser or
-                    operating system. This cannot remove data already sent to your endpoint.</p>
+                <h3>Deleting saved data</h3>
+                <p>Your options:</p>
+                <ul>
+                    <li>turn off the applicable saving options above,</li>
+                    <li>use <strong>Clear cached RAG files</strong> to remove this app's cached model and runtime files,
+                    </li>
+                    <li>use the [X] option in the conversation and configuration buttons,</li>
+                    <li>clear this app's site data in your browser or operating system settings.</li>
+                </ul>
+                <p>Note that this cannot remove data already sent to your endpoint.</p>
 
-                <label class="privacy-check">
-                    <input type="checkbox" id="privacyCheckbox" />
-                    <span>I understand that this app stores data locally and sends prompts and relevant attachment
-                        passages to the endpoint I choose.</span>
-                </label>
+                <p class="privacy-storage-status" id="privacyStorageStatus" role="status" aria-live="polite" hidden></p>
             </div>
 
             <div class="modal-actions">
-                <button class="modal-button" id="privacyContinueBtn" disabled>Continue</button>
+                <button class="modal-button" id="privacyContinueBtn">Continue</button>
             </div>
         </div>
     </div>
@@ -1447,9 +1525,20 @@ STORAGE KEYS
 
         const CONFIGURATIONS_KEY = 'vllm_configurations'
 
-        const PRIVACY_ACK_KEY = 'vllm_privacy_acknowledged'
+        const STORAGE_PREFERENCES_KEY = 'vllm_storage_preferences'
+
+        const LEGACY_PRIVACY_ACK_KEY = 'vllm_privacy_acknowledged'
+
+        const TRANSFORMERS_CACHE_NAME = 'transformers-cache'
 
         const DEFAULT_MAX_TOKENS = 32768
+
+        let storagePreferences = {
+            settings: false,
+            conversations: false,
+            ragModelCache: false
+        }
+        let hasConfiguredStoragePreferences = false
 
         /* =========================
  STATE
@@ -1516,6 +1605,11 @@ STORAGE KEYS
         const maxTokensInput = document.getElementById('maxTokensInput')
         const savedConfigList = document.getElementById('savedConfigList')
 
+        function setSettingsStatus(message, state = '') {
+            settingsStatus.textContent = message
+            settingsStatus.className = 'settings-status' + (state ? ' ' + state : '')
+        }
+
         const privacyBtn = document.getElementById('privacyBtn')
 
         const deleteModal = document.getElementById('deleteModal')
@@ -1526,12 +1620,16 @@ STORAGE KEYS
 
         const privacyModal = document.getElementById('privacyModal')
         const privacyRuntimeInfo = document.getElementById('privacyRuntimeInfo')
+        const saveSettingsCheckbox = document.getElementById('saveSettingsCheckbox')
+        const saveConversationsCheckbox = document.getElementById('saveConversationsCheckbox')
+        const cacheRagModelCheckbox = document.getElementById('cacheRagModelCheckbox')
+        const clearRagModelCacheBtn = document.getElementById('clearRagModelCacheBtn')
+        const ragModelCacheStatus = document.getElementById('ragModelCacheStatus')
+        const privacyStorageStatus = document.getElementById('privacyStorageStatus')
         const deleteConfigModal = document.getElementById('deleteConfigModal')
         const deleteConfigMessage = document.getElementById('deleteConfigMessage')
         const cancelDeleteConfigBtn = document.getElementById('cancelDeleteConfigBtn')
         const confirmDeleteConfigBtn = document.getElementById('confirmDeleteConfigBtn')
-
-        const privacyCheckbox = document.getElementById('privacyCheckbox')
 
         const privacyContinueBtn = document.getElementById('privacyContinueBtn')
 
@@ -1626,7 +1724,14 @@ STORAGE KEYS
                     const transformers = await import('./libs/transformers.js')
                     transformers.env.allowRemoteModels = false
                     transformers.env.allowLocalModels = true
-                    transformers.env.useBrowserCache = true
+                    transformers.env.useBrowserCache = storagePreferences.ragModelCache
+                    if (!storagePreferences.ragModelCache) {
+                        const fetchWithCacheControl = transformers.env.fetch
+                        transformers.env.fetch = (input, options = {}) => fetchWithCacheControl(input, {
+                            ...options,
+                            cache: 'no-store'
+                        })
+                    }
                     transformers.env.backends.onnx.wasm.wasmPaths = new URL('libs/', document.baseURI).href
                     transformers.env.backends.onnx.wasm.numThreads = 1
                     return transformers.pipeline('feature-extraction', EMBEDDING_MODEL_ID, { dtype: 'q8' })
@@ -1637,6 +1742,34 @@ STORAGE KEYS
             }
 
             return embeddingPipelinePromise
+        }
+
+        async function clearRagModelCache() {
+            if (embeddingPipelinePromise) {
+                try {
+                    await embeddingPipelinePromise
+                } catch (error) {
+                    console.error('RAG model loading failed while clearing its cache:', error)
+                }
+            }
+
+            if (!('caches' in window)) {
+                return 0
+            }
+
+            const cacheNames = await caches.keys()
+            if (!cacheNames.includes(TRANSFORMERS_CACHE_NAME)) {
+                return 0
+            }
+
+            const cache = await caches.open(TRANSFORMERS_CACHE_NAME)
+            const modelRequests = (await cache.keys()).filter((request) => {
+                const pathname = new URL(request.url).pathname
+                return pathname.includes('/' + EMBEDDING_MODEL_ID + '/') ||
+                    pathname.includes('/libs/ort-wasm-simd-threaded.asyncify.')
+            })
+            const removed = await Promise.all(modelRequests.map((request) => cache.delete(request)))
+            return removed.filter(Boolean).length
         }
 
         function splitDocumentIntoChunks(text) {
@@ -1867,11 +2000,39 @@ STORAGE KEYS
  STORAGE
  ========================= */
 
+        function loadStoragePreferences() {
+            try {
+                const stored = localStorage.getItem(STORAGE_PREFERENCES_KEY)
+                if (!stored) return false
+
+                const parsed = JSON.parse(stored)
+                if (typeof parsed.settings !== 'boolean' || typeof parsed.conversations !== 'boolean') {
+                    throw new Error('Stored preferences have an invalid format.')
+                }
+
+                storagePreferences = {
+                    settings: parsed.settings,
+                    conversations: parsed.conversations,
+                    ragModelCache: parsed.ragModelCache === true
+                }
+                return typeof parsed.ragModelCache === 'boolean'
+            } catch (error) {
+                console.error('Could not load storage preferences:', error)
+                return false
+            }
+        }
+
         function saveConversations() {
+            if (!storagePreferences.conversations) return
             localStorage.setItem(CONVERSATIONS_KEY, JSON.stringify(conversations))
         }
 
         function loadConversations() {
+            if (!storagePreferences.conversations) {
+                conversations = []
+                return
+            }
+
             const stored = localStorage.getItem(CONVERSATIONS_KEY)
 
             if (!stored) {
@@ -1896,8 +2057,8 @@ STORAGE KEYS
         }
 
         function saveSettings() {
+            if (!storagePreferences.settings) return
             localStorage.setItem(ENDPOINT_KEY, endpointInput.value.trim())
-
             localStorage.setItem(API_KEY_KEY, apiKeyInput.value.trim())
         }
 
@@ -1913,6 +2074,13 @@ STORAGE KEYS
         }
 
         function loadSettings() {
+            if (!storagePreferences.settings) {
+                endpointInput.value = ''
+                apiKeyInput.value = ''
+                resetCurrentModelSettings()
+                return
+            }
+
             const storedEndpoint = localStorage.getItem(ENDPOINT_KEY) || ''
             endpointInput.value = normalizeEndpointForInput(storedEndpoint)
             if (endpointInput.value !== storedEndpoint) {
@@ -1921,6 +2089,10 @@ STORAGE KEYS
 
             apiKeyInput.value = localStorage.getItem(API_KEY_KEY) || ''
 
+            resetCurrentModelSettings()
+        }
+
+        function resetCurrentModelSettings() {
             currentModel = ''
             currentModels = []
             currentSystemPrompt = ''
@@ -1935,10 +2107,16 @@ STORAGE KEYS
  ========================= */
 
         function saveConfigurations() {
+            if (!storagePreferences.settings) return
             localStorage.setItem(CONFIGURATIONS_KEY, JSON.stringify(savedConfigurations))
         }
 
         function loadConfigurations() {
+            if (!storagePreferences.settings) {
+                savedConfigurations = []
+                return
+            }
+
             const stored = localStorage.getItem(CONFIGURATIONS_KEY)
             if (!stored) { savedConfigurations = []; return }
             let normalizedLegacyEndpoint = false
@@ -1989,7 +2167,7 @@ STORAGE KEYS
         }
 
         function configurationsMatch(a, b) {
-            return a.endpoint === b.endpoint && a.apiKey === b.apiKey && a.model === b.model
+            return a.endpoint === b.endpoint
         }
 
         function getConfigurationDisplayName(config) {
@@ -2002,11 +2180,9 @@ STORAGE KEYS
 
         function getActiveConfigurationId() {
             const endpoint = endpointInput.value.trim()
-            const apiKey = apiKeyInput.value.trim()
 
             const match = savedConfigurations.find((config) =>
                 config.endpoint === endpoint &&
-                config.apiKey === apiKey &&
                 config.model === currentModel
             )
 
@@ -2015,7 +2191,7 @@ STORAGE KEYS
 
         function getRememberedConfiguration(endpoint, apiKey) {
             return savedConfigurations.find((config) =>
-                config.endpoint === endpoint && config.apiKey === apiKey
+                config.endpoint === endpoint
             )
         }
 
@@ -2024,7 +2200,9 @@ STORAGE KEYS
             if (savedConfigurations.length === 0) {
                 const empty = document.createElement('div')
                 empty.className = 'no-saved-configs'
-                empty.textContent = 'Configurations are saved after a chat is sent.'
+                empty.textContent = storagePreferences.settings
+                    ? 'Configurations are saved after a chat is sent.'
+                    : 'Configurations from this session are available until you close the app.'
                 savedConfigList.appendChild(empty)
                 return
             }
@@ -2092,10 +2270,9 @@ STORAGE KEYS
             maxTokensInput.value = String(currentMaxTokens)
             currentModelEndpoint = endpoint
             currentModelApiKey = config.apiKey
-            localStorage.setItem(ENDPOINT_KEY, endpoint)
-            localStorage.setItem(API_KEY_KEY, config.apiKey)
+            saveSettings()
             saveConfigurations()
-            settingsStatus.textContent = 'Selected model: ' + model
+            setSettingsStatus('Selected model: ' + model)
             if (rerender) {
                 renderSavedConfigurations()
             } else {
@@ -2120,9 +2297,8 @@ STORAGE KEYS
             maxTokensInput.value = String(currentMaxTokens)
             currentModelEndpoint = endpoint
             currentModelApiKey = config.apiKey
-            localStorage.setItem(ENDPOINT_KEY, endpoint)
-            localStorage.setItem(API_KEY_KEY, config.apiKey)
-            settingsStatus.textContent = 'Loaded: ' + getConfigurationDisplayName(config)
+            saveSettings()
+            setSettingsStatus('Loaded: ' + getConfigurationDisplayName(config))
             renderSavedConfigurations()
         }
 
@@ -2131,7 +2307,14 @@ STORAGE KEYS
             if (!current.endpoint || (!current.apiKey && isRunpodEndpoint(current.endpoint)) || !current.model) return
             const existing = savedConfigurations.find((config) => configurationsMatch(config, current))
             if (existing) {
-                existing.models = [...new Set([...(existing.models || []), ...currentModels, current.model])]
+                const availableModels = [...new Set([...currentModels, current.model].filter(Boolean))]
+                if (availableModels.length > 0) {
+                    existing.models = availableModels
+                }
+                existing.apiKey = current.apiKey
+                existing.model = existing.models.includes(existing.model)
+                    ? existing.model
+                    : current.model
                 existing.systemPrompt = current.systemPrompt
                 existing.maxTokens = current.maxTokens
                 saveConfigurations()
@@ -2177,8 +2360,8 @@ STORAGE KEYS
  PRIVACY
  ========================= */
 
-        function hasAcknowledgedPrivacy() {
-            return localStorage.getItem(PRIVACY_ACK_KEY) === 'true'
+        function hasConfiguredPrivacyChoices() {
+            return hasConfiguredStoragePreferences
         }
 
         function getPrivacyRuntimeInfo() {
@@ -2186,60 +2369,140 @@ STORAGE KEYS
             const host = hostname.toLowerCase()
 
             if (protocol === 'app:' && host === 'bundle') {
-                return 'Electron desktop app: the client files run locally; the public website and Cloudflare do not serve this copy.'
+                return 'Electron desktop app: the client runs locally. Settings and conversation history are saved in this app only if you opt in below.'
+            }
+
+            if (protocol === 'file:') {
+                return 'Local file copy: the client page is opened from your device. Browser extensions with access to local files may be able to read data you choose to save.'
             }
 
             if (host === 'vllm-client.sbcode.net' || host === 'www.vllm-client.sbcode.net') {
-                return 'Public website: Cloudflare may process connection details, such as your IP address, while serving the page. Chat requests go to your configured endpoint. Browser extensions with access to this site may access its local data.'
+                return 'Public website: Cloudflare may process connection details, such as your IP address, while serving the page. Chat requests go to your configured endpoint. Browser extensions with access to this site may be able to read data you choose to save in this browser.'
             }
 
             if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]') {
-                return `Locally served browser copy (${host}): a local web server serves the page, not the public website. Browser extensions with access to this site may access its local data.`
+                return `Locally served browser copy (${host}): a local web server serves this page, not any public website. Browser extensions with access to this site may be able to read data you choose to save in this browser.`
             }
 
-            return `Browser copy (${origin}): the page host may process connection details. Browser extensions with access to this site may access its local data.`
+            return `Browser copy (${origin}): the page host may process connection details. Browser extensions with access to this site may be able to read data you choose to save in this browser.`
         }
 
-        function openPrivacyModal(requireAcknowledgement = false) {
-            privacyCheckbox.checked = false
-
-            privacyContinueBtn.disabled = true
-
+        function openPrivacyModal(requireChoice = false) {
+            saveSettingsCheckbox.checked = storagePreferences.settings
+            saveConversationsCheckbox.checked = storagePreferences.conversations
+            cacheRagModelCheckbox.checked = storagePreferences.ragModelCache
+            privacyStorageStatus.textContent = ''
+            privacyStorageStatus.hidden = true
+            ragModelCacheStatus.textContent = ''
             privacyRuntimeInfo.textContent = getPrivacyRuntimeInfo()
             privacyModal.classList.add('visible')
 
-            privacyModal.dataset.required = requireAcknowledgement ? 'true' : 'false'
+            privacyModal.dataset.required = requireChoice ? 'true' : 'false'
 
             setTimeout(() => {
-                privacyCheckbox.focus()
+                saveSettingsCheckbox.focus()
             }, 50)
         }
 
         function closePrivacyModal() {
-            if (privacyModal.dataset.required === 'true' && !hasAcknowledgedPrivacy()) {
+            if (privacyModal.dataset.required === 'true' && !hasConfiguredPrivacyChoices()) {
                 return
             }
 
             privacyModal.classList.remove('visible')
         }
 
-        function acknowledgePrivacy() {
-            if (!privacyCheckbox.checked) {
-                return
+        function removeStoredSettings() {
+            localStorage.removeItem(ENDPOINT_KEY)
+            localStorage.removeItem(API_KEY_KEY)
+            localStorage.removeItem(CONFIGURATIONS_KEY)
+        }
+
+        async function continueWithPrivacyChoices() {
+            const previousPreferences = storagePreferences
+            const firstChoice = !hasConfiguredStoragePreferences
+            const nextPreferences = {
+                settings: saveSettingsCheckbox.checked,
+                conversations: saveConversationsCheckbox.checked,
+                ragModelCache: cacheRagModelCheckbox.checked
             }
 
-            localStorage.setItem(PRIVACY_ACK_KEY, 'true')
+            privacyContinueBtn.disabled = true
+            try {
+                if (!nextPreferences.ragModelCache) {
+                    privacyStorageStatus.textContent = embeddingPipelinePromise
+                        ? 'Waiting for the current model load to finish before clearing its cache...'
+                        : ''
+                    privacyStorageStatus.hidden = !embeddingPipelinePromise
+                    await clearRagModelCache()
+                }
+                if (!nextPreferences.settings) {
+                    removeStoredSettings()
+                }
+                if (!nextPreferences.conversations) {
+                    localStorage.removeItem(CONVERSATIONS_KEY)
+                }
+                localStorage.setItem(STORAGE_PREFERENCES_KEY, JSON.stringify(nextPreferences))
+                localStorage.removeItem(LEGACY_PRIVACY_ACK_KEY)
+            } catch (error) {
+                console.error('Could not save privacy choices or remove stored data:', error)
+                privacyStorageStatus.textContent = 'Could not save these choices or remove stored data. Check this app’s browser storage permissions and try again.'
+                privacyStorageStatus.hidden = false
+                return
+            } finally {
+                privacyContinueBtn.disabled = false
+            }
+
+            storagePreferences = nextPreferences
+            hasConfiguredStoragePreferences = true
+
+            if (firstChoice) {
+                if (storagePreferences.settings) {
+                    loadSettings()
+                    loadConfigurations()
+                }
+                if (storagePreferences.conversations) {
+                    loadConversations()
+                }
+            } else {
+                if (!previousPreferences.settings && storagePreferences.settings) {
+                    saveSettings()
+                    saveConfigurations()
+                }
+                if (!previousPreferences.conversations && storagePreferences.conversations) {
+                    saveConversations()
+                }
+            }
+
+            handleConnectionSettingChange()
+            renderSavedConfigurations()
+            renderSidebar()
+            renderCurrentConversation()
 
             privacyModal.classList.remove('visible')
-
             promptInput.focus()
         }
 
-        privacyCheckbox.addEventListener('change', () => {
-            privacyContinueBtn.disabled = !privacyCheckbox.checked
-        })
+        privacyContinueBtn.addEventListener('click', continueWithPrivacyChoices)
 
-        privacyContinueBtn.addEventListener('click', acknowledgePrivacy)
+        clearRagModelCacheBtn.addEventListener('click', async () => {
+            clearRagModelCacheBtn.disabled = true
+            ragModelCacheStatus.textContent = embeddingPipelinePromise
+                ? 'Waiting for the current model load to finish...'
+                : 'Clearing cached model files...'
+
+            try {
+                const removedCount = await clearRagModelCache()
+                ragModelCacheStatus.textContent = removedCount
+                    ? `Removed ${removedCount} cached RAG file${removedCount === 1 ? '' : 's'}. A loaded model remains available until you close or reload the app.`
+                    : 'No cached RAG files were found.'
+            } catch (error) {
+                console.error('Could not clear the RAG model cache:', error)
+                ragModelCacheStatus.textContent = 'Could not clear the cached model files. See the browser console for details.'
+            } finally {
+                clearRagModelCacheBtn.disabled = false
+            }
+        })
 
         privacyBtn.addEventListener('click', () => {
             openPrivacyModal(false)
@@ -2722,7 +2985,7 @@ STORAGE KEYS
                     currentMaxTokens = remembered.maxTokens
                     currentModelEndpoint = endpoint
                     currentModelApiKey = apiKey
-                    settingsStatus.textContent = 'Saved model: ' + remembered.model
+                    setSettingsStatus('Saved model: ' + remembered.model)
                 } else {
                     currentModel = ''
                     currentModels = []
@@ -2730,13 +2993,14 @@ STORAGE KEYS
                     currentMaxTokens = DEFAULT_MAX_TOKENS
                     currentModelEndpoint = ''
                     currentModelApiKey = ''
-                    settingsStatus.textContent = 'Model is detected automatically when you start a chat.'
+                    setSettingsStatus('Model is detected automatically when you start a chat.')
                 }
                 systemPromptInput.value = currentSystemPrompt
                 maxTokensInput.value = String(currentMaxTokens)
             }
 
             renderSavedConfigurations()
+            saveSettings()
         }
 
         function normalizeEndpointInput() {
@@ -2761,7 +3025,7 @@ STORAGE KEYS
         maxTokensInput.addEventListener('input', () => {
             const maxTokens = getMaxTokensInputValue()
             if (maxTokens === null) {
-                settingsStatus.textContent = 'Maximum tokens must be a positive whole number.'
+                setSettingsStatus('Maximum tokens must be a positive whole number.', 'error')
                 return
             }
 
@@ -2824,7 +3088,7 @@ STORAGE KEYS
                 throw new Error(getEndpointValidationMessage(endpoint))
             }
 
-            settingsStatus.textContent = 'Detecting model...'
+            setSettingsStatus('Detecting model...')
 
             const headers = {}
             if (apiKey) {
@@ -2855,7 +3119,7 @@ STORAGE KEYS
                 throw new Error('No models were returned.')
             }
 
-            const detectedModel = models[0]
+            const detectedModel = models.includes(currentModel) ? currentModel : models[0]
 
             currentModel = detectedModel
             currentModels = models
@@ -2865,7 +3129,7 @@ STORAGE KEYS
 
             saveCurrentConfiguration()
 
-            settingsStatus.textContent = 'Model detected: ' + detectedModel
+            setSettingsStatus('Model(s) detected: ' + models.join(', '), 'success')
 
             return detectedModel
         }
@@ -2875,17 +3139,17 @@ STORAGE KEYS
             const apiKey = apiKeyInput.value.trim()
 
             if (!endpoint) {
-                settingsStatus.textContent = 'Enter your vLLM endpoint.'
+                setSettingsStatus('Enter your vLLM endpoint.', 'error')
                 return
             }
 
             if (!apiKey && isRunpodEndpoint(endpoint)) {
-                settingsStatus.textContent = 'Enter your API key.'
+                setSettingsStatus('Enter your API key.', 'error')
                 return
             }
 
             if (!getModelsEndpoint(endpoint)) {
-                settingsStatus.textContent = getEndpointValidationMessage(endpoint)
+                setSettingsStatus(getEndpointValidationMessage(endpoint), 'error')
                 return
             }
 
@@ -2897,7 +3161,7 @@ STORAGE KEYS
                 await discoverModel(endpoint, apiKey)
             } catch (error) {
                 console.error('Model detection error:', error)
-                settingsStatus.textContent = 'Model detection failed: ' + error.message
+                setSettingsStatus('Model detection failed: ' + error.message, 'error')
             } finally {
                 detectModelsBtn.disabled = false
             }
@@ -2918,27 +3182,27 @@ STORAGE KEYS
 
             if (!endpoint) {
                 settingsPanel.classList.add('visible')
-                settingsStatus.textContent = 'Enter your vLLM endpoint.'
+                setSettingsStatus('Enter your vLLM endpoint.', 'error')
                 return
             }
 
             if (!apiKey && isRunpodEndpoint(endpoint)) {
                 settingsPanel.classList.add('visible')
-                settingsStatus.textContent = 'Enter your API key.'
+                setSettingsStatus('Enter your API key.', 'error')
                 return
             }
 
             const maxTokens = getMaxTokensInputValue()
             if (maxTokens === null) {
                 settingsPanel.classList.add('visible')
-                settingsStatus.textContent = 'Maximum tokens must be a positive whole number.'
+                setSettingsStatus('Maximum tokens must be a positive whole number.', 'error')
                 return
             }
             currentMaxTokens = maxTokens
 
             if (!getModelsEndpoint(endpoint)) {
                 settingsPanel.classList.add('visible')
-                settingsStatus.textContent = getEndpointValidationMessage(endpoint)
+                setSettingsStatus(getEndpointValidationMessage(endpoint), 'error')
                 return
             }
 
@@ -3075,10 +3339,10 @@ STORAGE KEYS
                     maxTokensInput.value = String(currentMaxTokens)
                     currentModelEndpoint = endpoint
                     currentModelApiKey = apiKey
-                    settingsStatus.textContent = 'Using saved model: ' + model
+                    setSettingsStatus('Using saved model: ' + model)
                 } else if (currentModel && currentModelEndpoint === endpoint && currentModelApiKey === apiKey) {
                     model = currentModel
-                    settingsStatus.textContent = 'Using model: ' + model
+                    setSettingsStatus('Using model: ' + model)
                 } else {
                     model = await discoverModel(endpoint, apiKey, chatController.signal)
                 }
@@ -3340,11 +3604,10 @@ STORAGE KEYS
 
             if (privacyModal.classList.contains('visible')) {
                 /*
-        First-use privacy popup cannot
-        be dismissed until acknowledged.
+        First-use privacy choices must be saved before dismissal.
         */
 
-                if (privacyModal.dataset.required === 'true' && !hasAcknowledgedPrivacy()) {
+                if (privacyModal.dataset.required === 'true' && !hasConfiguredPrivacyChoices()) {
                     return
                 }
 
@@ -3356,8 +3619,9 @@ STORAGE KEYS
  INITIALIZE
  ========================= */
 
-        loadConversations()
+        hasConfiguredStoragePreferences = loadStoragePreferences()
 
+        loadConversations()
         loadSettings()
         loadConfigurations()
 
@@ -3366,7 +3630,7 @@ STORAGE KEYS
 
         renderCurrentConversation()
 
-        if (!hasAcknowledgedPrivacy()) {
+        if (!hasConfiguredPrivacyChoices()) {
             openPrivacyModal(true)
         } else {
             promptInput.focus()

@@ -8,7 +8,7 @@ The desktop app bundles the client, its libraries, and the local document-embedd
 
 Windows or your browser may show a security warning for a downloaded app. Distributing the installer inside a ZIP does not guarantee that warnings will go away: Windows may still show a SmartScreen warning when you run the extracted installer. The current installer is unsigned. Only run it if you trust the source; code signing can help establish publisher identity and reduce warnings.
 
-The app stores conversations, endpoint settings, and API keys locally on your computer. Its settings are separate from those saved by the hosted website. Requests go directly from the app to your configured endpoint; Electron does not bypass CORS restrictions, so the endpoint must allow requests from the desktop app's `app://bundle` origin.
+On first use, choose separately whether to save endpoint settings, conversation history, and RAG model/runtime files on your device. All three options are off by default; without opting in, settings and chats are available only until you close the app, and RAG files are fetched again the next time they are needed. These choices are separate from those saved by the hosted website. If you opt in to saving endpoint settings, API keys are stored in the app's local storage and are not encrypted by the app. The cached RAG files are public model/runtime files, not your documents or chat content. Requests go directly from the app to your configured endpoint; Electron does not bypass CORS restrictions, so the endpoint must allow requests from the desktop app's `app://bundle` origin.
 
 ## Other Ways to Use the Client
 
@@ -89,7 +89,7 @@ The website can continue to be uploaded and served independently; building the d
 
    ![Settings](./docs/settings.png)
 
-   > Note: These settings, including an optional system prompt for each saved configuration, are stored locally in the browser or desktop app for next time. The system prompt is sent to your configured endpoint with each chat. These settings are not saved on the https://vllm-client.sbcode.net servers. See the privacy statement when you first open the client.
+   > Note: On first use, the privacy dialog lets you choose whether to save endpoint settings (including API keys and optional system prompts), conversation history, and public RAG model/runtime files on this device. All are off by default. Saved API keys are stored in browser/app local storage and are not encrypted by this app. The RAG cache contains model/runtime files, not your documents or chat content; it can be cleared from Privacy & Data. Settings and conversations are not saved on the https://vllm-client.sbcode.net servers.
 
 9. Now you can start chatting.
 
@@ -105,7 +105,7 @@ The website can continue to be uploaded and served independently; building the d
 
 Use the **+** button beside the chat input to select multiple PDF, DOCX, TXT, or CSV files (up to 5 files, 10 MB each). Text is extracted, split into overlapping passages, and indexed locally. Ask a question after each attachment shows **Ready for search**; the client embeds the question locally and sends only the five highest-ranked passages to your configured model.
 
-The first attachment triggers a download of the `Xenova/all-MiniLM-L6-v2` embedding model, which is cached locally. ONNX WebAssembly runtime files are served from `libs/`. Document text and embeddings stay in memory on your device. Only retrieved passages are saved with their user messages in conversation history and sent to the configured endpoint. Source files and their full extracted text are not saved. After reloading, reattach files to retrieve new passages; saved passages remain available for retries and follow-up history.
+The first attachment loads the `Xenova/all-MiniLM-L6-v2` embedding model. If you opt in to keeping RAG files cached, the model and ONNX runtime files are stored in browser Cache Storage for future visits; otherwise they are fetched again when needed, while the loaded model remains in memory for the current session. Clear the cached RAG files from **Settings → Privacy & Data**. Document text and embeddings stay in memory on your device. Only retrieved passages are included with their user messages in conversation history and sent to the configured endpoint. Conversation history, including those passages, is saved for later only if you opt in to saving conversation history. Source files and their full extracted text are not saved. After reloading, reattach files to retrieve new passages; saved passages remain available for retries and follow-up history only when conversation history is enabled.
 
 ## Improving Runpod Serverless response times.
 
