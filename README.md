@@ -1,8 +1,8 @@
-# SBCODE vLLM Client
+# SBCODE Chat Client
 
 ## Recommended: Install the Windows Desktop App
 
-Download the Windows ZIP from [GitHub Releases](https://github.com/Sean-Bradley/vLLM-Client/releases). Extract the ZIP, then run the included `SBCODE vLLM Client Setup` installer and follow its prompts. The installer creates a Start menu entry and can create a desktop shortcut.
+Download the Windows ZIP from [GitHub Releases](https://github.com/Sean-Bradley/SBCODE-Chat-Client/releases). Extract the ZIP, then run the included `SBCODE Chat Client Setup` installer and follow its prompts. The installer creates a Start menu entry and can create a desktop shortcut.
 
 The desktop app bundles the client, its libraries, and the local document-embedding model. You do not need to install Node.js, clone the repository, or run a web server. You will still need a configured, reachable OpenAI-compatible chat endpoint; see [Configure Settings](#configure-settings).
 
@@ -12,7 +12,7 @@ On first use, choose separately whether to save endpoint settings, conversation 
 
 ## Other Ways to Use the Client
 
-- **Hosted website:** [vllm-client.sbcode.net](https://vllm-client.sbcode.net)
+- **Hosted website:** [chat.sbcode.net](https://chat.sbcode.net)
 - **Run from source:** clone the repository, serve the folder with a local static HTTP server, and open `index.html` through localhost. Browsers restrict ONNX WebAssembly loading from `file://` URLs.
 
 ## For Developers: Build the Windows Installer
@@ -30,7 +30,7 @@ To build the Windows x64 installer and its ZIP archive, run on Windows:
 npm run dist:win
 ```
 
-Both files are created in `dist/`: the `SBCODE vLLM Client Setup` executable and a ZIP containing that installer. Upload the ZIP to a GitHub Release for users to download. To build a portable Windows executable instead, run `npm run dist:win:portable`.
+Both files are created in `dist/`: the `SBCODE Chat Client Setup` executable and a ZIP containing that installer. Upload the ZIP to a GitHub Release for users to download. To build a portable Windows executable instead, run `npm run dist:win:portable`.
 
 The Windows app and installer icons are generated from `docs/sbcodelogo.jpg` during each Windows build.
 
@@ -73,7 +73,7 @@ The website can continue to be uploaded and served independently; building the d
 
       `https://api.runpod.ai/v2/YOUR_ENDPOINT_ID/openai/v1`
 
-   3. Paste the new URL into the SBCODE vLLM Client `Settings/OpenAI-compatible API base URL` text field. The client adds `/chat/completions` for chat and `/models` for model discovery.
+   3. Paste the new URL into the SBCODE Chat Client `Settings/OpenAI-compatible API base URL` text field. The client adds `/chat/completions` for chat and `/models` for model discovery.
 
    For other OpenAI-compatible servers, enter a base URL ending in `/v1` (for example, LM Studio commonly uses `http://localhost:1234/v1`). The API key can be left blank unless the server requires one. Browser CORS and HTTPS-to-HTTP mixed-content restrictions still apply; this client cannot bypass them.
 
@@ -83,13 +83,13 @@ The website can continue to be uploaded and served independently; building the d
 
    `rpa_ABCDEFGHIJKLMNOPQRSTUVWXYZ12345678901234567890`
 
-   Paste your API key into the SBCODE vLLM Client `Settings/Bearer API Key` text field.
+   Paste your API key into the SBCODE Chat Client `Settings/Bearer API Key` text field.
 
 8. Example Settings
 
    ![Settings](./docs/settings.png)
 
-   > Note: On first use, the privacy dialog lets you choose whether to save endpoint settings (including API keys and optional system prompts), conversation history, and public RAG model/runtime files on this device. All are off by default. Saved API keys are stored in browser/app local storage and are not encrypted by this app. The RAG cache contains model/runtime files, not your documents or chat content; it can be cleared from Privacy & Data. Settings and conversations are not saved on the https://vllm-client.sbcode.net servers.
+   > Note: On first use, the privacy dialog lets you choose whether to save endpoint settings (including API keys and optional system prompts), conversation history, and public RAG model/runtime files on this device. All are off by default. Saved API keys are stored in browser/app local storage and are not encrypted by this app. The RAG cache contains model/runtime files, not your documents or chat content; it can be cleared from Privacy & Data. Settings and conversations are not saved on the https://chat.sbcode.net servers.
 
 9. Now you can start chatting.
 

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SBCODE vLLM Client</title>
+    <title>SBCODE Chat Client</title>
 
     <!-- Markdown + HTML sanitization -->
     <script src="libs/marked.min.js"></script>
@@ -1316,7 +1316,7 @@
             <div class="topbar-left">
                 <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open conversations"
                     aria-expanded="false">☰</button>
-                <div class="topbar-title">SBCODE vLLM Client</div>
+                <div class="topbar-title">SBCODE Chat Client</div>
             </div>
 
             <div class="topbar-actions">
@@ -2376,7 +2376,7 @@ STORAGE KEYS
                 return 'Local file copy: the client page is opened from your device. Browser extensions with access to local files may be able to read data you choose to save. Attaching documents to chats will not work.'
             }
 
-            if (host === 'vllm-client.sbcode.net' || host === 'www.vllm-client.sbcode.net') {
+            if (host === 'vllm-client.sbcode.net' || host === 'chat.sbcode.net') {
                 return 'Public website: chat requests go to your configured endpoint. Browser extensions with access to this site may be able to read data you choose to save in this browser.'
             }
 
@@ -2693,7 +2693,7 @@ STORAGE KEYS
 
                 welcome.innerHTML = `
                 <div class="welcome-title">
-                  SBCODE vLLM Client
+                  SBCODE Chat Client
                 </div>
 
                 <div class="welcome-subtitle">

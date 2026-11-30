@@ -1,8 +1,8 @@
 {
-  "name": "sbcode-vllm-client",
+  "name": "sbcode-chat-client",
   "version": "1.0.1",
   "private": true,
-  "description": "SBCODE vLLM Client desktop application",
+  "description": "SBCODE Chat Client desktop application",
   "main": "electron/main.js",
   "scripts": {
     "start": "electron .",
@@ -15,8 +15,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "net.sbcode.vllmclient",
-    "productName": "SBCODE vLLM Client",
+    "appId": "net.sbcode.chatclient",
+    "productName": "SBCODE Chat Client",
     "asar": true,
     "directories": {
       "output": "dist"
