@@ -1,6 +1,6 @@
 {
   "name": "sbcode-chat-client",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "SBCODE Chat Client desktop application",
   "main": "electron/main.js",
@@ -34,7 +34,9 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ]
     },
