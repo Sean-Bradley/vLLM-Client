@@ -2978,13 +2978,15 @@ STORAGE KEYS
 
                 try {
                     await copyTextToClipboard(contentElement.textContent || '')
+                    copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>'
                     copyButton.title = 'Copied to clipboard'
                     copyButton.setAttribute('aria-label', 'Copied message text to clipboard')
                     window.setTimeout(() => {
                         if (!copyButton.isConnected) return
+                        copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V4h12v12h-4M4 8h12v12H4z"/></svg>'
                         copyButton.title = 'Copy message text'
                         copyButton.setAttribute('aria-label', 'Copy message text to clipboard')
-                    }, 1500)
+                    }, 1000)
                 } catch (error) {
                     console.error('Could not copy user message to clipboard:', error)
                     copyButton.title = 'Could not copy message'
@@ -3093,13 +3095,15 @@ STORAGE KEYS
 
                 try {
                     await copyTextToClipboard(contentElement.textContent || '')
+                    copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>'
                     copyButton.title = 'Copied to clipboard'
                     copyButton.setAttribute('aria-label', 'Copied assistant response to clipboard')
                     window.setTimeout(() => {
                         if (!copyButton.isConnected) return
+                        copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V4h12v12h-4M4 8h12v12H4z"/></svg>'
                         copyButton.title = 'Copy assistant response'
                         copyButton.setAttribute('aria-label', 'Copy assistant response to clipboard')
-                    }, 1500)
+                    }, 1000)
                 } catch (error) {
                     console.error('Could not copy assistant response to clipboard:', error)
                     copyButton.title = 'Could not copy response'

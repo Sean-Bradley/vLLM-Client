@@ -1,6 +1,12 @@
 # SBCODE Chat Client
 
-## Recommended: Install the Windows Desktop App
+## Ways to Use the Client
+
+- **Install the Windows Desktop App:** [GitHub Releases](https://github.com/Sean-Bradley/SBCODE-Chat-Client/releases)
+- **Hosted website:** [chat.sbcode.net](https://chat.sbcode.net)
+- **Run locally from source:** clone the repository, serve the folder with a local static HTTP server, e.g., `npx serve`, and open `http://localhost:3000 `.
+
+## Install the Windows Desktop App
 
 Download the Windows ZIP from [GitHub Releases](https://github.com/Sean-Bradley/SBCODE-Chat-Client/releases). Extract the ZIP, then run the included `SBCODE Chat Client Setup` installer and follow its prompts. The installer creates a Start menu entry and can create a desktop shortcut.
 
@@ -9,11 +15,6 @@ The desktop app bundles the client, its libraries, and the local document-embedd
 Windows or your browser may show a security warning for a downloaded app. Distributing the installer inside a ZIP does not guarantee that warnings will go away: Windows may still show a SmartScreen warning when you run the extracted installer. The current installer is unsigned. Only run it if you trust the source; code signing can help establish publisher identity and reduce warnings.
 
 On first use, choose separately whether to save endpoint settings, conversation history, and RAG model/runtime files on your device. All three options are off by default; without opting in, settings and chats are available only until you close the app, and RAG files are fetched again the next time they are needed. These choices are separate from those saved by the hosted website. If you opt in to saving endpoint settings, API keys are stored in the app's local storage and are not encrypted by the app. The cached RAG files are public model/runtime files, not your documents or chat content. Requests go directly from the app to your configured endpoint; Electron does not bypass CORS restrictions, so the endpoint must allow requests from the desktop app's `app://bundle` origin.
-
-## Other Ways to Use the Client
-
-- **Hosted website:** [chat.sbcode.net](https://chat.sbcode.net)
-- **Run from source:** clone the repository, serve the folder with a local static HTTP server, and open `index.html` through localhost. Browsers restrict ONNX WebAssembly loading from `file://` URLs.
 
 ## For Developers: Build the Windows Installer
 
