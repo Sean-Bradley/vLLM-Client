@@ -682,6 +682,37 @@
             line-height: 1.7;
         }
 
+        .assistant-message-actions {
+            display: flex;
+            justify-content: flex-start;
+            gap: 5px;
+            margin-top: 8px;
+        }
+
+        .assistant-clock-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 26px;
+            height: 24px;
+            border: 1px solid #333;
+            border-radius: 6px;
+            background: #202020;
+            color: #999;
+            cursor: default;
+            padding: 0;
+        }
+
+        .assistant-clock-button svg {
+            width: 14px;
+            height: 14px;
+            fill: none;
+            stroke: currentColor;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            stroke-width: 1.7;
+        }
+
         .message-reasoning {
             max-width: 100%;
             margin-bottom: 12px;
@@ -2782,9 +2813,13 @@ STORAGE KEYS
             }
 
             let latestUserMessageIndex = -1
+            let latestAssistantMessageIndex = -1
             conversation.messages.forEach((message, index) => {
                 if (message.role === 'user') {
                     latestUserMessageIndex = index
+                }
+                if (message.role === 'assistant') {
+                    latestAssistantMessageIndex = index
                 }
             })
 
@@ -2798,15 +2833,36 @@ STORAGE KEYS
                 )
                 const messageElement = contentElement.parentElement
                 messageElement.dataset.messageIndex = index
-                if (message.role === 'user' && index === latestUserMessageIndex) {
-                    appendUserMessageActions(messageElement, index)
+                if (message.role === 'user') {
+                    appendUserMessageActions(
+                        messageElement,
+                        index,
+                        index !== latestUserMessageIndex,
+                        index !== latestUserMessageIndex
+                    )
+                }
+                if (message.role === 'assistant') {
+                    let previousUserMessageIndex = -1
+                    for (let messageIndex = index - 1; messageIndex >= 0; messageIndex--) {
+                        if (conversation.messages[messageIndex].role === 'user') {
+                            previousUserMessageIndex = messageIndex
+                            break
+                        }
+                    }
+                    appendAssistantMessageActions(
+                        messageElement,
+                        previousUserMessageIndex,
+                        index !== latestAssistantMessageIndex || previousUserMessageIndex !== latestUserMessageIndex,
+                        message,
+                        previousUserMessageIndex !== latestUserMessageIndex
+                    )
                 }
             })
 
             scrollChatToBottom()
         }
 
-        function appendMessageToDOM(role, content, retryMessageIndex = null, model = '', documentNames = []) {
+        function appendMessageToDOM(role, content, retryMessageIndex = null, model = '', documentNames = [], addAssistantActions = false) {
             const message = document.createElement('div')
 
             message.className = 'message ' + (role === 'user' ? 'user' : 'assistant')
@@ -2844,6 +2900,11 @@ STORAGE KEYS
             if (role === 'user' && retryMessageIndex !== null) {
                 message.dataset.messageIndex = retryMessageIndex
                 appendUserMessageActions(message, retryMessageIndex)
+            }
+
+            if (role === 'assistant' && addAssistantActions) {
+                message.dataset.messageIndex = retryMessageIndex + 1
+                appendAssistantMessageActions(message, retryMessageIndex, false, null)
             }
 
             chatInner.appendChild(message)
@@ -2900,19 +2961,9 @@ STORAGE KEYS
             modelElement.textContent = model
         }
 
-        function appendUserMessageActions(messageElement, messageIndex) {
+        function appendUserMessageActions(messageElement, messageIndex, forceEditDisabled = false, forceDeleteDisabled = false) {
             const actions = document.createElement('div')
             actions.className = 'user-message-actions'
-
-            const retryButton = document.createElement('button')
-            retryButton.className = 'retry-message-button'
-            retryButton.type = 'button'
-            retryButton.textContent = '↻'
-            retryButton.title = 'Regenerate the response to this message'
-            retryButton.setAttribute('aria-label', 'Regenerate the response to this message')
-            retryButton.disabled = isSending
-            retryButton.addEventListener('click', () => sendMessage(Number(messageElement.dataset.messageIndex)))
-            actions.appendChild(retryButton)
 
             const copyButton = document.createElement('button')
             copyButton.className = 'copy-message-button'
@@ -2947,7 +2998,11 @@ STORAGE KEYS
             editButton.type = 'button'
             editButton.title = 'Edit this message'
             editButton.setAttribute('aria-label', 'Edit this message')
-            editButton.disabled = isSending
+            editButton.disabled = isSending || forceEditDisabled
+            if (forceEditDisabled) {
+                editButton.title = 'Only the most recent chat can be edited'
+                editButton.setAttribute('aria-label', 'Only the most recent chat can be edited')
+            }
             editButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>'
             editButton.addEventListener('click', () => editUserMessage(messageElement, Number(messageElement.dataset.messageIndex)))
             actions.appendChild(editButton)
@@ -2957,12 +3012,134 @@ STORAGE KEYS
             deleteButton.type = 'button'
             deleteButton.title = 'Delete this message from conversation history'
             deleteButton.setAttribute('aria-label', 'Delete this message from conversation history')
-            deleteButton.disabled = isSending
+            deleteButton.disabled = isSending || forceDeleteDisabled
+            if (forceDeleteDisabled) {
+                deleteButton.title = 'Only the most recent chat and its response can be deleted'
+                deleteButton.setAttribute('aria-label', 'Only the most recent chat and its response can be deleted')
+            }
             deleteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg>'
             deleteButton.addEventListener('click', () => deleteUserMessage(Number(messageElement.dataset.messageIndex)))
             actions.appendChild(deleteButton)
 
             messageElement.appendChild(actions)
+        }
+
+        function formatAssistantTimingTooltip(metadata) {
+            const elapsedSeconds = Number(metadata?.elapsedMs)
+            if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) {
+                return 'Processing time unavailable'
+            }
+
+            const lines = ['Processing time: ' + (elapsedSeconds / 1000).toFixed(2) + ' seconds']
+            const totalTokens = Number(metadata?.totalTokens)
+            const promptTokens = Number(metadata?.promptTokens)
+            const completionTokens = Number(metadata?.completionTokens)
+
+            if (Number.isFinite(totalTokens) && totalTokens >= 0) {
+                let tokenDetails = 'Total tokens: ' + totalTokens.toLocaleString()
+                if (Number.isFinite(promptTokens) && promptTokens >= 0 && Number.isFinite(completionTokens) && completionTokens >= 0) {
+                    tokenDetails += ' (' + promptTokens.toLocaleString() + ' prompt + ' + completionTokens.toLocaleString() + ' completion)'
+                }
+                lines.push(tokenDetails)
+
+                const measuredCompletionTokens = Number.isFinite(completionTokens) && completionTokens >= 0
+                    ? completionTokens
+                    : totalTokens
+                if (elapsedSeconds > 0) {
+                    lines.push('Speed: ' + (measuredCompletionTokens / (elapsedSeconds / 1000)).toFixed(2) + ' tokens/second')
+                }
+            }
+
+            return lines.join('\n')
+        }
+
+        function setAssistantTimingTooltip(clockButton, metadata) {
+            const tooltip = formatAssistantTimingTooltip(metadata)
+            clockButton.title = tooltip
+            clockButton.setAttribute('aria-label', tooltip)
+        }
+
+        function appendAssistantMessageActions(messageElement, retryMessageIndex, forceDisabled = false, message = null, forceDeleteDisabled = false) {
+            const actions = document.createElement('div')
+            actions.className = 'assistant-message-actions'
+
+            const clockButton = document.createElement('button')
+            clockButton.className = 'assistant-clock-button'
+            clockButton.type = 'button'
+            clockButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+            setAssistantTimingTooltip(clockButton, message)
+            actions.appendChild(clockButton)
+
+            const retryButton = document.createElement('button')
+            retryButton.className = 'retry-message-button'
+            retryButton.type = 'button'
+            retryButton.textContent = '↻'
+            retryButton.title = 'Regenerate this response'
+            retryButton.setAttribute('aria-label', 'Regenerate this response')
+            retryButton.disabled = isSending || retryMessageIndex < 0 || forceDisabled
+            retryButton.addEventListener('click', () => sendMessage(retryMessageIndex))
+            actions.appendChild(retryButton)
+
+            const copyButton = document.createElement('button')
+            copyButton.className = 'copy-message-button'
+            copyButton.type = 'button'
+            copyButton.title = 'Copy assistant response'
+            copyButton.setAttribute('aria-label', 'Copy assistant response to clipboard')
+            copyButton.disabled = isSending
+            copyButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8V4h12v12h-4M4 8h12v12H4z"/></svg>'
+            copyButton.addEventListener('click', async () => {
+                const contentElement = messageElement.querySelector('.message-content')
+                if (!contentElement) return
+
+                try {
+                    await copyTextToClipboard(contentElement.textContent || '')
+                    copyButton.title = 'Copied to clipboard'
+                    copyButton.setAttribute('aria-label', 'Copied assistant response to clipboard')
+                    window.setTimeout(() => {
+                        if (!copyButton.isConnected) return
+                        copyButton.title = 'Copy assistant response'
+                        copyButton.setAttribute('aria-label', 'Copy assistant response to clipboard')
+                    }, 1500)
+                } catch (error) {
+                    console.error('Could not copy assistant response to clipboard:', error)
+                    copyButton.title = 'Could not copy response'
+                    copyButton.setAttribute('aria-label', 'Could not copy assistant response to clipboard')
+                }
+            })
+            actions.appendChild(copyButton)
+
+            const deleteButton = document.createElement('button')
+            deleteButton.className = 'delete-message-button'
+            deleteButton.type = 'button'
+            deleteButton.title = 'Delete assistant response'
+            deleteButton.setAttribute('aria-label', 'Delete assistant response from conversation history')
+            deleteButton.disabled = isSending || forceDeleteDisabled
+            if (forceDeleteDisabled) {
+                deleteButton.title = 'Only the assistant response to the most recent chat can be deleted'
+                deleteButton.setAttribute('aria-label', 'Only the assistant response to the most recent chat can be deleted')
+            }
+            deleteButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/></svg>'
+            deleteButton.addEventListener('click', () => deleteAssistantMessage(Number(messageElement.dataset.messageIndex)))
+            actions.appendChild(deleteButton)
+
+            messageElement.appendChild(actions)
+        }
+
+        function deleteAssistantMessage(messageIndex) {
+            const conversation = getCurrentConversation()
+            const message = conversation && conversation.messages[messageIndex]
+            if (!message || message.role !== 'assistant' || isSending) return
+
+            const latestAssistantMessageIndex = conversation.messages.reduce(
+                (latestIndex, item, index) => item.role === 'assistant' ? index : latestIndex,
+                -1
+            )
+            if (messageIndex !== latestAssistantMessageIndex) return
+
+            conversation.messages.splice(messageIndex, 1)
+            saveConversations()
+            renderSidebar()
+            renderCurrentConversation()
         }
 
         async function copyTextToClipboard(text) {
@@ -3047,37 +3224,10 @@ STORAGE KEYS
             const message = conversation && conversation.messages[messageIndex]
             if (!message || message.role !== 'user' || isSending) return
 
-            conversation.messages.splice(messageIndex, 1)
-            const messageElement = [...chatInner.querySelectorAll('.message')].find(
-                (element) => Number(element.dataset.messageIndex) === messageIndex
-            )
-            if (messageElement) {
-                messageElement.remove()
-            }
-
-            chatInner.querySelectorAll('.message').forEach((element) => {
-                const index = Number(element.dataset.messageIndex)
-                if (index > messageIndex) {
-                    element.dataset.messageIndex = index - 1
-                }
-            })
-
-            chatInner.querySelectorAll('.user-message-actions').forEach((actions) => actions.remove())
-            const latestUserMessageIndex = conversation.messages.reduce(
-                (latestIndex, item, index) => item.role === 'user' ? index : latestIndex,
-                -1
-            )
-            if (latestUserMessageIndex !== -1) {
-                const latestUserElement = [...chatInner.querySelectorAll('.message.user')].find(
-                    (element) => Number(element.dataset.messageIndex) === latestUserMessageIndex
-                )
-                if (latestUserElement) {
-                    appendUserMessageActions(latestUserElement, latestUserMessageIndex)
-                }
-            }
-
+            conversation.messages.splice(messageIndex)
             saveConversations()
             renderSidebar()
+            renderCurrentConversation()
         }
 
         /* =========================
@@ -3348,6 +3498,8 @@ STORAGE KEYS
                 return
             }
 
+            const processingStartTime = performance.now()
+
             let endpoint = endpointInput.value.trim().replace(/\/+$/, '')
             const apiKey = apiKeyInput.value.trim()
             let prompt = promptInput.value.trim()
@@ -3471,11 +3623,27 @@ STORAGE KEYS
             if (retryMessageIndex !== null) {
                 renderCurrentConversation()
             } else {
-                chatInner.querySelectorAll('.user-message-actions').forEach((actions) => actions.remove())
+                chatInner.querySelectorAll('.copy-message-button, .delete-message-button, .edit-message-button').forEach((button) => {
+                    button.disabled = true
+                })
+                chatInner.querySelectorAll('.edit-message-button').forEach((button) => {
+                    button.title = 'Only the most recent chat can be edited'
+                    button.setAttribute('aria-label', 'Only the most recent chat can be edited')
+                })
+                chatInner.querySelectorAll('.message.assistant .retry-message-button').forEach((button) => {
+                    button.disabled = true
+                })
                 appendMessageToDOM('user', prompt, conversation.messages.length - 1)
             }
 
-            const assistantContent = appendMessageToDOM('assistant', '')
+            const assistantContent = appendMessageToDOM(
+                'assistant',
+                '',
+                retryMessageIndex !== null ? retryMessageIndex : conversation.messages.length - 1,
+                '',
+                [],
+                true
+            )
             showThinkingIndicator(assistantContent)
             scrollChatToBottom()
 
@@ -3483,6 +3651,7 @@ STORAGE KEYS
             let reasoningText = ''
             let reasoningContent = null
             let hasReceivedContent = false
+            let usage = null
             const rememberedConfiguration = getRememberedConfiguration(endpoint, apiKey)
             let model = rememberedConfiguration ? rememberedConfiguration.model : ''
 
@@ -3571,6 +3740,7 @@ STORAGE KEYS
                 const reader = response.body.getReader()
                 const decoder = new TextDecoder('utf-8')
                 let buffer = ''
+                let streamComplete = false
 
                 while (true) {
                     const { value, done } = await reader.read()
@@ -3597,7 +3767,8 @@ STORAGE KEYS
                         const data = line.slice(5).trim()
 
                         if (data === '[DONE]') {
-                            continue
+                            streamComplete = true
+                            break
                         }
 
                         let json
@@ -3606,6 +3777,21 @@ STORAGE KEYS
                         } catch (parseError) {
                             console.warn('Could not parse stream chunk:', parseError)
                             continue
+                        }
+
+                        if (json?.usage) {
+                            const promptTokens = Number(json.usage.prompt_tokens)
+                            const completionTokens = Number(json.usage.completion_tokens)
+                            const totalTokens = Number(json.usage.total_tokens)
+                            usage = {
+                                ...(Number.isFinite(promptTokens) ? { promptTokens: promptTokens } : {}),
+                                ...(Number.isFinite(completionTokens) ? { completionTokens: completionTokens } : {}),
+                                ...(Number.isFinite(totalTokens)
+                                    ? { totalTokens: totalTokens }
+                                    : (Number.isFinite(promptTokens) && Number.isFinite(completionTokens)
+                                        ? { totalTokens: promptTokens + completionTokens }
+                                        : {}))
+                            }
                         }
 
                         if (json?.error) {
@@ -3668,14 +3854,29 @@ STORAGE KEYS
                             scrollChatToBottom()
                         }
                     }
+
+                    if (streamComplete) {
+                        break
+                    }
                 }
 
                 /* Save completed assistant response in its original Markdown form. */
 
+                const elapsedMs = performance.now() - processingStartTime
+                const timingMetadata = {
+                    elapsedMs: elapsedMs,
+                    ...(usage || {})
+                }
+                const liveClockButton = assistantContent.parentElement.querySelector('.assistant-clock-button')
+                if (liveClockButton) {
+                    setAssistantTimingTooltip(liveClockButton, timingMetadata)
+                }
+
                 conversation.messages.push({
                     role: 'assistant',
                     content: assistantText,
-                    model: model
+                    model: model,
+                    ...timingMetadata
                 })
 
                 saveConversations()
@@ -3687,10 +3888,19 @@ STORAGE KEYS
                         : '*Generation stopped.*'
                     removeThinkingIndicator(assistantContent)
                     assistantContent.innerHTML = renderMarkdown(stoppedMessage)
+                    const timingMetadata = {
+                        elapsedMs: performance.now() - processingStartTime,
+                        ...(usage || {})
+                    }
+                    const liveClockButton = assistantContent.parentElement.querySelector('.assistant-clock-button')
+                    if (liveClockButton) {
+                        setAssistantTimingTooltip(liveClockButton, timingMetadata)
+                    }
                     conversation.messages.push({
                         role: 'assistant',
                         content: stoppedMessage,
-                        ...(model ? { model: model } : {})
+                        ...(model ? { model: model } : {}),
+                        ...timingMetadata
                     })
                     saveConversations()
                     return
@@ -3703,11 +3913,20 @@ STORAGE KEYS
 
                 removeThinkingIndicator(assistantContent)
                 assistantContent.innerHTML = renderMarkdown(errorMessage)
+                const timingMetadata = {
+                    elapsedMs: performance.now() - processingStartTime,
+                    ...(usage || {})
+                }
+                const liveClockButton = assistantContent.parentElement.querySelector('.assistant-clock-button')
+                if (liveClockButton) {
+                    setAssistantTimingTooltip(liveClockButton, timingMetadata)
+                }
 
                 conversation.messages.push({
                     role: 'assistant',
                     content: errorMessage,
-                    ...(model ? { model: model } : {})
+                    ...(model ? { model: model } : {}),
+                    ...timingMetadata
                 })
 
                 saveConversations()
@@ -3724,8 +3943,83 @@ STORAGE KEYS
                 attachmentBtn.disabled = false
                 attachmentInput.disabled = false
                 renderAttachments()
-                chatInner.querySelectorAll('.retry-message-button, .copy-message-button, .edit-message-button, .delete-message-button').forEach((button) => {
+                chatInner.querySelectorAll('.retry-message-button, .copy-message-button').forEach((button) => {
                     button.disabled = false
+                })
+                const latestUserMessageIndex = conversation.messages.reduce(
+                    (latestIndex, message, index) => message.role === 'user' ? index : latestIndex,
+                    -1
+                )
+                chatInner.querySelectorAll('.message.user .delete-message-button').forEach((button) => {
+                    const messageElement = button.closest('.message.user')
+                    const messageIndex = messageElement ? Number(messageElement.dataset.messageIndex) : -1
+                    const canDelete = messageIndex === latestUserMessageIndex
+                    button.disabled = !canDelete
+                    if (canDelete) {
+                        button.title = 'Delete this message and its assistant response'
+                        button.setAttribute('aria-label', 'Delete this message and its assistant response')
+                    } else {
+                        button.title = 'Only the most recent chat and its response can be deleted'
+                        button.setAttribute('aria-label', 'Only the most recent chat and its response can be deleted')
+                    }
+                })
+                chatInner.querySelectorAll('.message.assistant .delete-message-button').forEach((button) => {
+                    const messageElement = button.closest('.message.assistant')
+                    const messageIndex = messageElement ? Number(messageElement.dataset.messageIndex) : -1
+                    let relatedUserMessageIndex = -1
+                    for (let index = messageIndex - 1; index >= 0; index--) {
+                        if (conversation.messages[index]?.role === 'user') {
+                            relatedUserMessageIndex = index
+                            break
+                        }
+                    }
+                    const canDelete = relatedUserMessageIndex === latestUserMessageIndex
+                    button.disabled = !canDelete
+                    if (canDelete) {
+                        button.title = 'Delete assistant response'
+                        button.setAttribute('aria-label', 'Delete assistant response from conversation history')
+                    } else {
+                        button.title = 'Only the assistant response to the most recent chat can be deleted'
+                        button.setAttribute('aria-label', 'Only the assistant response to the most recent chat can be deleted')
+                    }
+                })
+                chatInner.querySelectorAll('.edit-message-button').forEach((button) => {
+                    const messageElement = button.closest('.message.user')
+                    const messageIndex = messageElement ? Number(messageElement.dataset.messageIndex) : -1
+                    const canEdit = messageIndex === latestUserMessageIndex
+                    button.disabled = !canEdit
+                    if (canEdit) {
+                        button.title = 'Edit this message'
+                        button.setAttribute('aria-label', 'Edit this message')
+                    } else {
+                        button.title = 'Only the most recent chat can be edited'
+                        button.setAttribute('aria-label', 'Only the most recent chat can be edited')
+                    }
+                })
+                const assistantRetryButtons = [...chatInner.querySelectorAll('.message.assistant .retry-message-button')]
+                assistantRetryButtons.forEach((button) => {
+                    const messageElement = button.closest('.message.assistant')
+                    const messageIndex = messageElement ? Number(messageElement.dataset.messageIndex) : -1
+                    let relatedUserMessageIndex = -1
+                    for (let index = messageIndex - 1; index >= 0; index--) {
+                        if (conversation.messages[index]?.role === 'user') {
+                            relatedUserMessageIndex = index
+                            break
+                        }
+                    }
+                    const canRetry = relatedUserMessageIndex === latestUserMessageIndex
+                        && messageIndex === conversation.messages.reduce(
+                            (latestIndex, message, index) => message.role === 'assistant' ? index : latestIndex,
+                            -1
+                        )
+                    button.disabled = !canRetry
+                    if (canRetry) {
+                        button.title = 'Regenerate this response'
+                        button.setAttribute('aria-label', 'Regenerate this response')
+                    } else {
+                        button.title = 'A newer chat is still present'
+                        button.setAttribute('aria-label', 'Cannot regenerate because a newer chat is present')
+                    }
                 })
                 promptInput.focus()
                 renderSavedConfigurations()
